@@ -12,13 +12,12 @@
 
 ## Требования
 
-1. **OneScript 1.8.0+** - [OneScript](https://oscript.io/downloads/)
+1. **OneScript 1.8.0+** (поддерживается и 2.x) - [OneScript](https://oscript.io/downloads/)
 2. **Платформа 1С 8.3.20+**
 3. **OneScript пакеты** (установить вручную):
 
 ```bash
 opm install v8runner
-opm install cpdb  
 opm install ParserFileV8i
 opm install fs
 ```

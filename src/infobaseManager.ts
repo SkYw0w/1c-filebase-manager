@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Logger } from './logger';
-import { OnescriptManager } from './onescriptManager';
+import { OnescriptManager, OnescriptExecutionResult } from './onescriptManager';
 import { CreateBaseOptions, UpdateBaseOptions, ExtensionOptions, DumpOptions } from './models';
 
 export class InfobaseManager {
@@ -25,7 +25,7 @@ export class InfobaseManager {
     }
 
     /**
-     * Получает список всех информационных баз через cpdb
+     * Получает список всех информационных баз из ibases.v8i
      */
     public async listInfobases(): Promise<string[]> {
         try {
@@ -73,7 +73,9 @@ export class InfobaseManager {
                 vscode.window.showInformationMessage(`База ${options.name} успешно создана`);
                 return true;
             } else {
-                this.logger.error(`Infobase creation error: ${result.stderr}`);
+                const errorText = this.extractError(result);
+                this.logger.error(`Infobase creation error: ${errorText}`);
+                vscode.window.showErrorMessage(`Не удалось создать базу ${options.name}: ${errorText}`);
                 return false;
             }
         } catch (error) {
@@ -106,7 +108,7 @@ export class InfobaseManager {
                 vscode.window.showInformationMessage(`Конфигурация обновлена`);
                 return true;
             } else {
-                this.logger.error(`Update error: ${result.stderr}`);
+                this.logger.error(`Update error: ${this.extractError(result)}`);
                 return false;
             }
         } catch (error) {
@@ -140,7 +142,7 @@ export class InfobaseManager {
                 vscode.window.showInformationMessage(`Расширение подключено`);
                 return true;
             } else {
-                this.logger.error(`Extension attachment error: ${result.stderr}`);
+                this.logger.error(`Extension attachment error: ${this.extractError(result)}`);
                 return false;
             }
         } catch (error) {
@@ -173,7 +175,7 @@ export class InfobaseManager {
                 vscode.window.showInformationMessage(`База выгружена успешно`);
                 return true;
             } else {
-                this.logger.error(`Dump error: ${result.stderr}`);
+                this.logger.error(`Dump error: ${this.extractError(result)}`);
                 return false;
             }
         } catch (error) {
@@ -199,7 +201,7 @@ export class InfobaseManager {
                 vscode.window.showInformationMessage(`База ${baseName} открыта в 1С:Предприятие`);
                 return true;
             } else {
-                this.logger.error(`Error opening in 1C:Enterprise: ${result.stderr}`);
+                this.logger.error(`Error opening in 1C:Enterprise: ${this.extractError(result)}`);
                 return false;
             }
         } catch (error) {
@@ -225,7 +227,7 @@ export class InfobaseManager {
                 vscode.window.showInformationMessage(`База ${baseName} открыта в Конфигураторе`);
                 return true;
             } else {
-                this.logger.error(`Error opening in Designer: ${result.stderr}`);
+                this.logger.error(`Error opening in Designer: ${this.extractError(result)}`);
                 return false;
             }
         } catch (error) {
@@ -308,6 +310,19 @@ export class InfobaseManager {
     /**
      * Вычисляет размер директории
      */
+    /**
+     * Формирует текст ошибки выполнения скрипта (oscript пишет ошибки в stdout)
+     */
+    private extractError(result: OnescriptExecutionResult): string {
+        const text = [result.stderr, result.stdout].filter(Boolean).join('\n').trim();
+
+        if (!text) {
+            return 'неизвестная ошибка, подробности в логе расширения';
+        }
+
+        return text.length > 500 ? `${text.substring(0, 500)}...` : text;
+    }
+
     private getDirectorySize(dirPath: string): number {
         let totalSize = 0;
 

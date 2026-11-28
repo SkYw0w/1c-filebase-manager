@@ -43,13 +43,31 @@ export class OnescriptManager {
         }
     }
 
+    /**
+     * Библиотеки, которые реально используются скриптами расширения.
+     * cpdb не нужен, а его зависимость deflator содержит компоненту,
+     * собранную под OneScript 1.x и не загружаемую в OneScript 2.x.
+     */
+    private getRequiredDependencies(): string[] {
+        return ['v8runner', 'fs', 'ParserFileV8i'];
+    }
+
     public async checkDependencies(): Promise<{ [key: string]: boolean }> {
-        const dependencies = ['vanessa-runner', 'cpdb', 'fs', 'ParserFileV8i', 'gitsync'];
         const results: { [key: string]: boolean } = {};
 
-        for (const dep of dependencies) {
-            const result = await this.executeCommand(`-check ${dep}`);
-            results[dep] = result.success && result.exitCode === 0;
+        // В OneScript 2.x -check проверяет синтаксис файла, а не наличие библиотеки,
+        // поэтому установленные пакеты получаем из opm
+        const listResult = await this.executeOpmCommand('list');
+        const installed = new Set(
+            (listResult.success ? listResult.stdout : '')
+                .split(/\r?\n/)
+                .filter(line => line.includes('|'))
+                .map(line => line.split('|')[0].trim().toLowerCase())
+                .filter(name => name && name !== 'пакет')
+        );
+
+        for (const dep of this.getRequiredDependencies()) {
+            results[dep] = installed.has(dep.toLowerCase());
             this.logger.debug(`Dependency ${dep}: ${results[dep] ? 'installed' : 'not installed'}`);
         }
 
@@ -57,7 +75,7 @@ export class OnescriptManager {
     }
 
     public async installDependencies(): Promise<boolean> {
-        const dependencies = ['vanessa-runner', 'cpdb', 'fs', 'ParserFileV8i', 'gitsync'];
+        const dependencies = this.getRequiredDependencies();
         
         this.logger.info('Starting OneScript dependencies installation...');
 
@@ -159,7 +177,9 @@ export class OnescriptManager {
                 };
 
                 if (error) {
-                    this.logger.error(`Script execution error ${scriptName}: exitCode=${result.exitCode}, stderr=${stderr}`);
+                    // oscript пишет описание ошибки в stdout, а не в stderr
+                    const details = [result.stderr, result.stdout].filter(Boolean).join('\n').trim();
+                    this.logger.error(`Script execution error ${scriptName}: exitCode=${result.exitCode}, ${details || 'no output'}`);
                 } else {
                     this.logger.debug(`Script ${scriptName} executed successfully`);
                 }
